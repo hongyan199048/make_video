@@ -1,0 +1,1314 @@
+{
+  "schema_version": "0.3.0",
+  "rules_version": "0.11.0",
+  "throttle_diagnosis": {
+    "provenance": "heuristic",
+    "observe_hours": 2,
+    "suspect_hours": 6,
+    "low_ratio": 0.5,
+    "suspect_ratio": 0.1,
+    "min_samples": 3
+  },
+  "evidence_levels": {
+    "平台明文规则": "平台公开规则明文；仅 verified_platforms 中的平台已核当期条款",
+    "作者单账号观察": "作者单一 AI 技术账号的案例观察（相关性，非因果，未达 3 个独立异常选题）；用你的数据 recalibrate 前置信度封顶 50%",
+    "用户声明的平台禁令": "你在 profile.json 中声明的平台约定",
+    "待验证假设": "合理推断，尚无足够案例支撑",
+    "平台审核回执": "平台曾反馈站外产品或图标露出，具体检测条件为本地判断",
+    "作者声明的提醒策略": "作者指定的复核范围，未验证为平台禁词或限流原因"
+  },
+  "provenance": {
+    "platform_text": "平台明文",
+    "author_observation": "作者单账号观察",
+    "user_declared": "用户声明",
+    "internal_convention": "运营约定",
+    "heuristic": "经验启发",
+    "platform_policy": "平台政策或审核回执"
+  },
+  "lifecycle": {
+    "states": [
+      "hard_block",
+      "high_risk_empirical",
+      "context_warn",
+      "hypothesis",
+      "falsified_whitelist"
+    ],
+    "verdict_map": {
+      "hard_block": "BLOCK",
+      "high_risk_empirical": "WARN",
+      "context_warn": "WARN",
+      "hypothesis": "INFO",
+      "falsified_whitelist": "WHITELIST"
+    },
+    "independence_unit": "topic_key：同一选题的多个版本、拆条、重发只算 1 个独立证据，防止单次偶发限流被重复计数",
+    "promote": {
+      "hypothesis->context_warn": {
+        "min_throttled_topics": 3,
+        "max_ok_hit_rate": 0.2,
+        "min_lift": 3.0,
+        "min_ok_cases": 20
+      },
+      "context_warn->high_risk_empirical": {
+        "min_throttled_topics": 3,
+        "max_ok_hit_rate": 0.05,
+        "min_lift": 5.0,
+        "min_ok_cases": 30
+      }
+    },
+    "demote": {
+      "high_risk_empirical->context_warn": {
+        "ok_hit_rate_gt": 0.1
+      },
+      "context_warn->hypothesis": {
+        "ok_hit_rate_gt": 0.3,
+        "or_lift_lt": 1.5
+      }
+    },
+    "falsify": {
+      "min_viral_hits": 2,
+      "max_lift": 1.5,
+      "note": "被至少 2 期爆款命中且限流组无明显富集时，建议转入 falsified_whitelist"
+    },
+    "locked": "hard_block 与 lock=true 的规则只回写统计，不自动改状态；provisional=true 表示单选题证据先行放置，待更多独立选题验证",
+    "lift_formula": "(throttled_topic_hit_rate + 0.05) / (ok_hit_rate + 0.05)",
+    "min_throttled_topics": 3
+  },
+  "families": {
+    "ops": [
+      "自媒体",
+      "粉丝",
+      "涨粉",
+      "播放",
+      "爆款",
+      "选题",
+      "流量",
+      "账号",
+      "平台",
+      "博主",
+      "发布",
+      "起号",
+      "推荐",
+      "算法",
+      "限流",
+      "数据复盘",
+      "内容创作",
+      "发视频",
+      "日更",
+      "每天.{0,3}条"
+    ],
+    "dev": [
+      "代码",
+      "开发",
+      "前端",
+      "设计",
+      "ui",
+      "页面",
+      "网站",
+      "项目",
+      "组件",
+      "bug",
+      "部署",
+      "仓库",
+      "github",
+      "agent",
+      "skill",
+      "模型",
+      "写代码",
+      "产品",
+      "编程",
+      "提示词",
+      "prompt",
+      "工作流",
+      "workflow",
+      "api",
+      "插件",
+      "脚本",
+      "命令",
+      "终端",
+      "配置",
+      "安装",
+      "本地部署",
+      "开源",
+      "微调",
+      "知识库",
+      "rag",
+      "出图",
+      "生图",
+      "绘图",
+      "画图",
+      "文生图",
+      "图生图",
+      "lora",
+      "comfyui",
+      "节点",
+      "采样",
+      "参数",
+      "风格",
+      "构图",
+      "文生视频",
+      "图生视频",
+      "视频生成",
+      "分镜",
+      "镜头",
+      "运镜",
+      "配音",
+      "口型",
+      "剪辑",
+      "字幕",
+      "写作",
+      "文案",
+      "大纲",
+      "润色",
+      "改写",
+      "翻译",
+      "总结",
+      "生成",
+      "测评",
+      "实测",
+      "对比",
+      "教程",
+      "演示",
+      "步骤",
+      "效果",
+      "自动化"
+    ]
+  },
+  "reference_baseline": {
+    "ops": {
+      "ok_p90": 2.5
+    },
+    "note": "作者 AI 技术账号已核正常视频的运营词每分钟 P90 聚合值（取整），不含任何原始内容；只用于冷启动观察"
+  },
+  "rules": [
+    {
+      "id": "HB-OWN-BRAND-BLOCKED-PLATFORM-TEXT",
+      "layer": "hard_block",
+      "lock": true,
+      "title": "在你声明禁止外链的平台，标题/简介/口播提到自家品牌、域名或付费档位",
+      "platforms": [
+        "{BRAND_BLOCKED_PLATFORMS}"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "{OWN_DOMAIN}",
+        "{BRAND}",
+        "{PAID_TIER}"
+      ],
+      "thresholds": {
+        "min_hits": 1
+      },
+      "requires_profile": [
+        "own_brands"
+      ],
+      "provenance": "user_declared",
+      "evidence_level": "用户声明的平台禁令",
+      "rationale": "有的平台会把口播、简介里引导去自家站点的内容判为站外导流。只在你于 profile.brand_blocked_platforms 声明的平台生效。",
+      "action_hint": "删掉标题/简介里的链接与品牌、付费档位字样；口播里的导流句连同所在段落剪掉。"
+    },
+    {
+      "id": "HB-OFFSITE-TRADE-GUIDE",
+      "layer": "hard_block",
+      "lock": true,
+      "title": "直接站外交易/订阅/加私域引导",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels",
+        "bilibili",
+        "youtube",
+        "x"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr",
+        "cover"
+      ],
+      "detector": "trade",
+      "patterns": [
+        "加(我)?(微信|vx|v信|wx|企微)",
+        "扫码.{0,4}(购买|领取|加群|付款|订阅)",
+        "私信.{0,4}(领取|购买|下单|拿链接)",
+        "(点击|去|到).{0,8}({BRAND}|网站|官网|主页).{0,6}(订阅|购买|下单|付费)",
+        "(?:邀请|欢迎|请)支持(?:{BRAND}|本站|会员|作者)?订阅|支持(?:{BRAND}|本站|作者)订阅",
+        "(?:不妨|欢迎|邀请|请|来|记得|可以|顺手|大家).{0,3}支持.{0,8}?(?:{BRAND}|本站|作者).{0,3}(?:的)?(?:订阅|会员)",
+        "订阅.{0,6}({BRAND}|本站|会员)",
+        "链接(放|挂)?在(简介|评论区|主页)",
+        "(简介|评论区|主页).{0,4}(领取|拿)链接",
+        "(?:个人站点|站外|我的网站|官网|个人网站|外部链接|独立站|本站).{0,10}(?:付款|支付|购买|下单|订阅|付费解锁)",
+        "(?:请|现在|点击|前往|去).{0,6}(?:扫码|扫二维码).{0,6}(?:支付|付款|购买|订阅)"
+      ],
+      "thresholds": {
+        "min_hits": 1,
+        "min_frames": 1
+      },
+      "evidence_level": "平台明文规则",
+      "source": "小红书交易导流违规管理细则 https://school.xiaohongshu.com/rule/detail/119931；抖音、视频号、B 站常见同类禁止，请核当期条款；YouTube、X 允许外链，仅作语境提醒",
+      "rationale": "平台规则管的是把观众引导到站外交易、私域或付费。只露出常规网站顶栏不算（见 WL-OWN-SITE-TOPBAR）。OCR 常把品牌名识别出错字或量词，模式已覆盖「不妨来支持一个 X 的订阅」这类说法。",
+      "action_hint": "剪掉或遮盖出现引导的整段画面/口播；结尾卡只保留感谢、点赞收藏关注。修改口播时必须剪掉或消音原声，不能只改字幕文字。",
+      "counterexamples": [
+        "否定句「不要订阅」「别加我微信」不算",
+        "普通陈述「这是一篇付费订阅文章」与网站顶栏的会员按钮不算"
+      ],
+      "layer_by_platform": {
+        "youtube": "context_warn",
+        "x": "context_warn"
+      },
+      "provenance": "platform_text",
+      "verified_platforms": [
+        "xhs"
+      ],
+      "trade_signal": true
+    },
+    {
+      "id": "HB-XHS-UNREPORTED-SPONSOR",
+      "layer": "hard_block",
+      "lock": true,
+      "title": "小红书未走蒲公英报备的商业推广（水下商单）",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "inputs"
+      ],
+      "detector": "commercial_mode",
+      "thresholds": {
+        "modes": [
+          "unreported"
+        ]
+      },
+      "evidence_level": "平台明文规则",
+      "source": "小红书商业合作须通过蒲公英平台报备（蒲公英与社区商业规范），请核当期条款",
+      "rationale": "只看发布者用 --commercial-mode 声明的合作方式，不从文本猜测是否商单。小红书商业推广须通过蒲公英报备，未报备私单（水下商单）属于平台明文高危红线，极易触发限流或违规。",
+      "action_hint": "二选一：走蒲公英报备后再发（改用 --commercial-mode pugongying 复检）；或彻底移除商业利益与硬广卖点，改成纯客观体验后按 organic 复检。",
+      "counterexamples": [
+        "自费购买、无品牌方利益往来的真实体验，按 organic 声明，不触发本条"
+      ],
+      "provenance": "platform_policy",
+      "verified_platforms": [
+        "xhs"
+      ],
+      "confidence_cap_pct": 85
+    },
+    {
+      "id": "CW-PAYMENT-ACTION",
+      "layer": "context_warn",
+      "title": "支付或解锁操作，需核查去向和语境",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels",
+        "bilibili"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr",
+        "cover"
+      ],
+      "detector": "trade",
+      "patterns": [
+        "(?:立即|现在|请|点击|完成|前往|直接|扫码).{0,4}(?:支付|付款|购买|付费解锁|下单)",
+        "(?:付款|购买|支付|付费).{0,6}(?:即可|就能|才能|解锁|链接)"
+      ],
+      "evidence_level": "待验证假设",
+      "rationale": "操作提示可能与普通界面同时出现，必须核对实际去向。",
+      "action_hint": "检查前后字幕和页面去向，区分产品演示和面向观众的交易要求。",
+      "provenance": "heuristic",
+      "trade_signal": true
+    },
+    {
+      "id": "HR-AI-UNATTENDED-PIPELINE",
+      "layer": "high_risk_empirical",
+      "provisional": true,
+      "title": "多个自动生产或分发线索在同一时间窗内出现",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr"
+      ],
+      "detector": "concept_groups",
+      "groups": {
+        "自主生产": [
+          "自主生产",
+          "自动生产",
+          "无人值守",
+          "定时任务",
+          "每天自主",
+          "全自动.{0,4}(生产|做视频|出片)",
+          "自动.{0,2}(写稿|选题)"
+        ],
+        "批量分发": [
+          "自动.{0,4}(三端|多端|多平台)?.{0,2}发布",
+          "自动分发",
+          "每天.{0,6}发.{0,3}[0-9一二三四五六七八九十]+ ?条",
+          "每天 ?[0-9一二三四五六七八九十]+ ?条",
+          "单端补发"
+        ],
+        "爆款调研": [
+          "爆款调研",
+          "低粉爆款",
+          "找爆款",
+          "参考.{0,4}爆款"
+        ],
+        "账号保活": [
+          "保活",
+          "养号",
+          "登录态.{0,6}(每小时|定时|保持)"
+        ],
+        "限流巡检": [
+          "(有没有|是否).{0,4}被?限流",
+          "限流检测",
+          "t\\+90m ?巡检"
+        ]
+      },
+      "thresholds": {
+        "min_groups": 3,
+        "min_ocr_frames_per_group": 2,
+        "window_s": 90
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "只提示局部共现。需核实实际主体、否定语境和主次。",
+      "counterexamples": [
+        "讲日更、高产，但主体是人录 + AI 帮剪的视频，不触发 3 组共现，正常起量（作者账号）"
+      ],
+      "action_hint": "复核定时生产、自动分发与保活是否为教学主线，保留人工介入和技术实现。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "HR-OCR-VIRAL-OPS-SCREEN",
+      "layer": "high_risk_empirical",
+      "provisional": true,
+      "title": "画面长时间露出「爆款 / 爆款调研 / 保活 / 每日自动生产」",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "爆款",
+        "保活",
+        "养号",
+        "自主生产",
+        "自动生产",
+        "自动.{0,2}三端发布"
+      ],
+      "thresholds": {
+        "min_frames": 3,
+        "min_frame_ratio": 0.08
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "抽帧可能重复读到同一案例、反例或操作说明。8% 是复核触发值，未经独立验证。",
+      "action_hint": "复核实际画面与口播，区分经验反思、反例和收益承诺，再判断是否精简。",
+      "counterexamples": [],
+      "provenance": "author_observation"
+    },
+    {
+      "id": "CW-OPS-FAMILY-DENSITY",
+      "layer": "context_warn",
+      "title": "自媒体运营词族密度超过账号正常/爆款基线 P90",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "subtitle"
+      ],
+      "requires": "subtitle",
+      "detector": "family_density",
+      "family": "ops",
+      "thresholds": {
+        "baseline_key": "ok_p90"
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "和你自己账号正常视频的运营词密度 P90 比较；没有个人基线时用参考基线，只作观察。题材本身会影响密度，不能判定限流原因。",
+      "counterexamples": [
+        "专门讲自媒体经历、日更方法的视频，密度高也可能正常起量（作者账号）"
+      ],
+      "action_hint": "把成绩、流量、平台对比的段落压缩，补具体做法、工具实操或案例画面。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "CW-OPENING-OPS-NO-TECH",
+      "layer": "context_warn",
+      "title": "前 30 秒密集讲运营/成绩，且几乎没有技术或创作实操内容",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "subtitle",
+        "ocr"
+      ],
+      "requires": "subtitle",
+      "detector": "opening",
+      "family": "ops",
+      "counter_family": "dev",
+      "thresholds": {
+        "window_s": 30,
+        "min_ops": 4,
+        "max_dev": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "开场两类词使用同一份去重后画面与字幕，仅提示检查是否及时交付主题。",
+      "counterexamples": [
+        "讲个人经历的开场，如果很快进入具体做法，通常不是问题（作者账号）"
+      ],
+      "action_hint": "开场直接给出要解决的问题或演示结果，把成绩数字后移。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "CW-PERSISTENT-COMMERCE-NAV",
+      "layer": "context_warn",
+      "title": "常驻章节条/网页侧栏目录/顶栏出现商单、平台对比、变现类标题",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "persistent_text",
+      "patterns": [
+        "商单",
+        "商[単羊]",
+        "平台.{0,4}差[异早]",
+        "[两三四五六七八九十多几] ?个平台",
+        "变现",
+        "收入",
+        "报价",
+        "涨粉",
+        "投流"
+      ],
+      "thresholds": {
+        "min_ratio": 0.3,
+        "regions": [
+          "left",
+          "bottom",
+          "top"
+        ],
+        "max_len": 24,
+        "min_frames": 3
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "确认短语和位置同时稳定。旧目录可能与本期主题无关，短暂展示的单条案例不计常驻。",
+      "action_hint": "裁掉或遮盖常驻侧栏目录/章节条，或换成只含本期内容的章节名。",
+      "counterexamples": [
+        "章节条只短暂出现单条商业案例，不算常驻（作者账号）"
+      ],
+      "provenance": "author_observation"
+    },
+    {
+      "id": "CW-COMMERCE-CLUSTER",
+      "layer": "context_warn",
+      "title": "商单报价/收入/投流/变现话术聚集",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels",
+        "bilibili"
+      ],
+      "scope": [
+        "subtitle",
+        "title",
+        "desc"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "商单",
+        "报价",
+        "收入",
+        "变现",
+        "投流",
+        "年入",
+        "割韭菜",
+        "赚了.{0,4}万"
+      ],
+      "thresholds": {
+        "min_hits": 5,
+        "min_per_min": 0.3
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "商业话术集中于少数选题，不能按拆条或版本次数重复计票。",
+      "action_hint": "删除报价数字、收益和投放段落；保留做产品、做内容的方法论。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "CW-XHS-HARD-AD-COMBO",
+      "layer": "context_warn",
+      "title": "同时出现优惠福利与强行动号召，像未报备商单或硬广",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr",
+        "cover"
+      ],
+      "detector": "signal_combo",
+      "signal_groups": {
+        "price_promo": [
+          "优惠码",
+          "折扣码",
+          "邀请码.{0,6}(?:领|送|优惠|折扣|立减|积分)",
+          "(?:打|享).{0,2}\\d(?:\\.\\d)?折",
+          "(?<![转曲])\\d(?:\\.\\d)?折(?:优惠|价|券)",
+          "限时(?:免费|特惠|优惠|折扣|特价)",
+          "推广期(?:间)?",
+          "免费(?:体验|试用)",
+          "新用户.{0,6}(?:领|送).{0,6}(?:积分|额度|福利)",
+          "套餐价",
+          "专属(?:福利|优惠|折扣|价)",
+          "买一送一",
+          "首发价",
+          "(?:免费)?领取试用",
+          "试用名额",
+          "优惠券",
+          "领券",
+          "立减\\d",
+          "满\\d+减"
+        ],
+        "strong_cta": [
+          "快去试试",
+          "赶紧(?:去)?(?:试|冲|买|下单|入手|抢)",
+          "(?:如果)?(?:你)?也想试试",
+          "冲[鸭呀]",
+          "点击(?:下方|左下角)?链接",
+          "戳链接",
+          "官网注册",
+          "去(?:活动页|官网).{0,8}(?:填|注册|下单|购买|领|下载|体验)",
+          "填(?:写)?(?:我的|专属)?邀请码",
+          "(?:立即|免费|扫码|点击)下载",
+          "评论区(?:领|拿|扣\\d|扣.{0,3}领)",
+          "私信(?:我)?(?:领|拿|获取)",
+          "扫码(?:体验|领|试用|下载|注册)",
+          "链接(?:放|挂)?在(?:简介|评论区|主页)"
+        ]
+      },
+      "thresholds": {
+        "skip_modes": [
+          "pugongying"
+        ],
+        "window_s": 90
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "单独提到产品名、GitHub、开源工具，或只说「快去试试」都很正常；只有价格/福利促销和强行动号召同时出现（字幕或画面 OCR 相距 90 秒内），才像未报备商单或硬广。否定、警示和反例语境（如「不要乱放优惠码」「没有优惠码」）不计。蒲公英报备笔记不按未报备硬广检查本条，但仍受站外免费拉新规则检查。",
+      "action_hint": "同时出现优惠福利与强行动号召，容易被系统误判为未报备商单或硬广；如非蒲公英报备笔记，建议去掉价格/福利与强引导，改为从解决具体问题切入。修改口播时必须剪掉或消音原声，不能只改字幕文字。",
+      "counterexamples": [
+        "只分享 Claude、GitHub 开源项目并说「大家快去试试」，没有价格福利，不触发",
+        "「不要乱放优惠码」「这不是广告」等否定或警示语境不计"
+      ],
+      "provenance": "author_observation"
+    },
+    {
+      "id": "HB-XHS-SCREEN-OFFSITE-PRODUCT",
+      "layer": "hard_block",
+      "title": "画面展示带转化入口的站外产品官网",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "screen_product",
+      "trade_signal": true,
+      "signal_groups": {
+        "domain": [
+          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|test|example)(?![a-z0-9.-])(?:/[^\\s]*)?"
+        ],
+        "non_product": [
+          "^(?:www\\.)?(?:docs?|news|blog|wiki|help|github|gitlab|localhost)\\.",
+          "/(?:docs?|wiki|news|blog|help|issues|pull|chat|c|settings|editor|workspace)(?:/|$)"
+        ],
+        "offer": [
+          "one[- ]time\\s+purchase|^\\W*(?:view\\s+pricing|查看定价)\\s*[→➜>]\\s*$",
+          "^\\W*(?:立即购买|马上购买|购买授权|立即订阅|buy now|purchase now|subscribe now)\\W*$",
+          "^(?!upgrade\\b|switch\\b|try\\b|升级)[a-z0-9\\u4e00-\\u9fff][\\w .-]{1,26}\\s+pro\\s*[→➜↗]\\s*$"
+        ],
+        "price": [
+          "[$¥€£]\\s*\\d|\\d+\\s*元(?:/|每|起|终身)|\\d+\\s*usd"
+        ],
+        "download": [
+          "^\\W*(?:download(?:\\s+[\\w .-]+)?|(?:免费|立即|点击)?下载(?:客户端|软件|应用|app)?)\\W*$"
+        ],
+        "pricing": [
+          "^(?:pricing|view pricing|plans|查看定价|价格方案|立即开通|开通会员|升级会员|升级到\\s*pro)\\W*$"
+        ],
+        "member": [
+          "^\\W*pro\\s*会员\\W*$"
+        ],
+        "badge": [
+          "^(?:第.{1,6}章\\s*)?pro$"
+        ],
+        "bundle": [
+          "\\bpro\\s*配套(?:\\s*[\\w-]+)?"
+        ],
+        "trial": [
+          "free to try|start free trial|免费试用|限时试用"
+        ],
+        "workspace": [
+          "^(?:new chat|chat history|ask anything|新建对话|新聊天|聊天记录|source control|pull requests|download zip|issues|readme\\.md)$"
+        ]
+      },
+      "provenance": "platform_policy",
+      "evidence_level": "平台审核回执",
+      "verified_platforms": [
+        "xhs"
+      ],
+      "rationale": "平台审核曾明确指出视频画面涉及站外产品导流。仅在同帧识别到站外域名与产品转化入口或付费配套宣传时拦截。组合条件是本地筛查标准，平台未公布抽帧或停留阈值。",
+      "action_hint": "剪除切到官网的片段，或同时模糊遮罩地址栏、域名徽章和商业落地页。也可换空白页或无转化入口的页面演示，再对成片抽帧复检。",
+      "counterexamples": [
+        "普通新闻、文档、开源代码页及被评测工具的常规界面，仅出现域名、Pro 身份或普通下载菜单不拦截。"
+      ],
+      "thresholds": {
+        "max_gap_s": 3.5
+      }
+    },
+    {
+      "id": "CW-XHS-OFFSITE-ACQUISITION",
+      "layer": "context_warn",
+      "title": "引导去外部 App/活动页免费拉新（填邀请码、领积分、推广期免费体验等）",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr",
+        "cover"
+      ],
+      "detector": "signal_combo",
+      "signal_groups": {
+        "acquisition_hook": [
+          "邀请码",
+          "专属码",
+          "活动页",
+          "推广期(?:间)?",
+          "新用户.{0,6}(?:领|送|免费|专享)",
+          "(?:免费|领|送|新用户).{0,6}\\d+\\s*(?:积分|点数|额度|算力|次)",
+          "免费(?:体验|试用)",
+          "(?:免费)?领取(?:试用|体验|积分|额度)",
+          "限时免费"
+        ],
+        "offsite_action": [
+          "填(?:写)?(?:我的|专属)?邀请码",
+          "去(?:活动页|官网|网页|应用商店).{0,8}(?:填|注册|领|下载|体验|试)",
+          "注册(?:前|时|的时候).{0,8}(?:填|领|用|去)",
+          "(?:官网|立即|免费|去|扫码)注册",
+          "(?:立即|免费|扫码|点击)下载",
+          "(?:如果)?(?:你)?也想试试",
+          "(?:快|赶紧)(?:去)?试试",
+          "去试试(?:这个|这些|这款|它)",
+          "扫码(?:体验|领|试用|下载|注册)",
+          "点击(?:下方|左下角)?链接",
+          "链接(?:放|挂)?在(?:简介|评论区|主页)"
+        ]
+      },
+      "thresholds": {
+        "window_s": 90
+      },
+      "evidence_level": "待验证假设",
+      "rationale": "小红书不仅拦私域和站外付费，对引导观众去外部 App 或活动页免费拉新（如填邀请码领积分、推广期免费体验并催促去试试）同样敏感。蒲公英报备只豁免水下商单红线，不豁免站外导流，自费投薯条时审核更严、极易精确打点判导流。仅单提「可以免费体验」「送 100 积分」或单说「快去试试」不触发，两类信号在 90 秒内（含口播与画面 OCR 跨通道）同时出现才提醒。",
+      "action_hint": "核对是否引导观众跳往外部 App/活动页拉新。自然流请评估是否保留；如计划投薯条或商业加热（含已报备蒲公英商单），建议整段剪掉拉新口播与邀请码/注册下载卡片。修改口播时必须剪掉或消音原声，只改字幕文字会被音轨机审检出。",
+      "counterexamples": [
+        "仅客观说明软件「可以免费体验」「默认送 100 积分」，没有催促去活动页注册或填邀请码，不触发",
+        "只分享开源工具并说「大家快去试试」，没有邀请码或免费拉新福利钩子，不触发"
+      ],
+      "provenance": "heuristic"
+    },
+    {
+      "id": "CW-DERIVED-FROM-THROTTLED",
+      "layer": "context_warn",
+      "title": "与历史分发异常线索高度同源",
+      "platforms": [
+        "all"
+      ],
+      "scope": [
+        "ops"
+      ],
+      "requires": "subtitle",
+      "detector": "derived_from_throttled",
+      "thresholds": {
+        "containment": 0.6
+      },
+      "evidence_level": "待验证假设",
+      "rationale": "字幕包含度仅提示素材复用，且只说明新版是不是母片子集。须同时看 parent_coverage（母片保留率）与 opening_same_s（开头连续相同秒数），这两项只记录、不设阈值。创作者观察与官方通知须分开核实。",
+      "action_hint": "先核对原片的分发记录和本次改动。同源只说明素材复用，不能据此断定处罚。",
+      "provenance": "heuristic"
+    },
+    {
+      "id": "CW-OWN-BRAND-BLOCKED-PLATFORM-SCREEN",
+      "layer": "context_warn",
+      "title": "在你声明禁止外链的平台，画面长时间露出自家域名或付费按钮",
+      "platforms": [
+        "{BRAND_BLOCKED_PLATFORMS}"
+      ],
+      "scope": [
+        "ocr",
+        "cover"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "{OWN_DOMAIN}",
+        "{PAID_TIER}"
+      ],
+      "thresholds": {
+        "min_frames": 3,
+        "min_frame_ratio": 0.02
+      },
+      "requires_profile": [
+        "own_domains"
+      ],
+      "provenance": "user_declared",
+      "evidence_level": "待验证假设",
+      "rationale": "尚无画面单独导致限流的案例，按你的平台约定提醒。",
+      "action_hint": "片尾和长停留画面遮盖地址栏与付费按钮。"
+    },
+    {
+      "id": "HY-PAYWALL-SCREEN",
+      "layer": "hypothesis",
+      "title": "画面露出付费墙/会员专享分隔",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "以下(?:为|是).{0,6}专享",
+        "付费文章",
+        "解锁全文",
+        "会员专享"
+      ],
+      "thresholds": {
+        "min_frames": 2
+      },
+      "evidence_level": "待验证假设",
+      "rationale": "正文滚动时露出付费分隔线，没有对照样本，仅作观察。",
+      "action_hint": "如顺手可遮；不是首要修改项。",
+      "provenance": "heuristic"
+    },
+    {
+      "id": "HY-CROSS-PLATFORM-STATS-SCREEN",
+      "layer": "hypothesis",
+      "title": "画面大段展示跨平台播放/粉丝成绩数字",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "(抖音|b ?站|视频号|小红书|youtube|推特)[^，。；]{0,3}[0-9][0-9.,]* ?万(?!粉)"
+      ],
+      "thresholds": {
+        "min_frames": 5,
+        "min_frame_ratio": 0.1,
+        "join_lines": true
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "成绩截图长时间停留可能被理解为以流量为主线；但作者账号也有画面展示各平台播放数、仍正常起量的视频，故只作观察。",
+      "counterexamples": [
+        "多 Agent 工具上手教程中短暂展示各平台播放数，正常起量（作者账号）"
+      ],
+      "action_hint": "成绩截图一闪而过即可，不要长时间停留。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "HY-MILESTONE-TITLE",
+      "layer": "hypothesis",
+      "title": "标题以粉丝/播放成绩为主",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "title"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "[0-9一二三四五六七八九十]+ ?万粉",
+        "[0-9.]+ ?万播放",
+        "十万粉"
+      ],
+      "thresholds": {
+        "min_hits": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "成绩标题有正常分发的历史反例，仅作观察。",
+      "counterexamples": [
+        "以粉丝数开头、讲转型经历的标题，正常起量（作者账号）"
+      ],
+      "action_hint": "可改为方法型标题（如「怎么持续找选题」），成绩放正文。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "HY-COVER-PERFORMANCE",
+      "layer": "hypothesis",
+      "title": "封面主打爆款/播放量成绩",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "cover"
+      ],
+      "requires": "cover",
+      "detector": "regex",
+      "patterns": [
+        "爆款",
+        "[0-9.]+ ?万 ?播",
+        "播放.{0,3}[0-9.]+ ?万",
+        "跑出.{0,4}[0-9.]+ ?万"
+      ],
+      "thresholds": {
+        "min_hits": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "rationale": "成绩型封面和技术型封面均有分发异常线索，需与曝光、点击和留存分开核对。",
+      "counterexamples": [
+        "封面写粉丝数和收入字样的经历分享，正常起量（作者账号）"
+      ],
+      "action_hint": "封面改为本期方法或工具（如「选题不枯竭」「AI 自动剪」），成绩数字不上封面。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "WL-MODEL-NAMES",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "国内外 AI 模型、厂商与工具名",
+      "platforms": [
+        "all"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "subtitle",
+        "ocr",
+        "cover"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "claude",
+        "anthropic",
+        "opus",
+        "sonnet",
+        "haiku",
+        "gpt",
+        "openai",
+        "chatgpt",
+        "codex",
+        "o[1-4](?:-mini)?(?![a-z0-9])",
+        "gemini",
+        "deepseek",
+        "qwen",
+        "通义",
+        "千问",
+        "doubao",
+        "豆包",
+        "kimi",
+        "moonshot",
+        "月之暗面",
+        "glm",
+        "智谱",
+        "chatglm",
+        "minimax",
+        "海螺",
+        "文心",
+        "ernie",
+        "混元",
+        "hunyuan",
+        "讯飞",
+        "星火",
+        "百川",
+        "baichuan",
+        "阶跃",
+        "stepfun",
+        "零一万物",
+        "yi-",
+        "llama",
+        "mistral",
+        "grok",
+        "xai",
+        "copilot",
+        "cursor",
+        "windsurf",
+        "trae",
+        "midjourney",
+        "stable ?diffusion",
+        "flux",
+        "comfyui",
+        "sora",
+        "veo",
+        "runway",
+        "可灵",
+        "kling",
+        "即梦",
+        "pika",
+        "suno",
+        "elevenlabs",
+        "hugging ?face",
+        "ollama",
+        "{EXTRA_WHITELIST}"
+      ],
+      "thresholds": {
+        "min_hits": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "counterexamples": [
+        "作者账号多期高播在标题和口播里直接使用 Claude、GPT 等模型全名"
+      ],
+      "rationale": "多条历史高播都直接提及模型名，单独出现不足以判断限流。只能说明“出现不必然受限”，不是平台保证。",
+      "action_hint": "一般无需修改或缩写。小红书 AI 竞品提醒独立复核，白名单不抵消该提醒。",
+      "provenance": "author_observation",
+      "yield_to_trade": false
+    },
+    {
+      "id": "WL-PLATFORM-NAMES-SCREEN",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "画面出现抖音 / 小红书 / B 站 / 视频号等平台名",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "抖音",
+        "小红书",
+        "b ?站",
+        "视频号"
+      ],
+      "thresholds": {
+        "min_frames": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "counterexamples": [
+        "画面出现各平台草稿页、推荐流或播放数的教程，正常起量（作者账号）"
+      ],
+      "rationale": "平台名本身不是区分因素；不要改成 DY 等简写。",
+      "action_hint": "无需修改；真正要处理的是「拿播放量当成果」的语义。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "WL-OWN-SITE-TOPBAR",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "常规的自家网站顶栏 / 地址栏 / 会员按钮（非引导）",
+      "platforms": [
+        "all"
+      ],
+      "exclude_platforms": [
+        "{BRAND_BLOCKED_PLATFORMS}"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "{OWN_DOMAIN}",
+        "{PAID_TIER}"
+      ],
+      "thresholds": {
+        "min_frames": 1
+      },
+      "requires_profile": [
+        "own_domains"
+      ],
+      "provenance": "author_observation",
+      "evidence_level": "作者单账号观察",
+      "yield_to_trade": true,
+      "counterexamples": [
+        "作者账号多期爆款长期露出自家网站顶栏和会员按钮"
+      ],
+      "rationale": "常规网站顶栏只是界面展示，不是引导；你声明禁止外链的平台除外。",
+      "action_hint": "无需打马赛克。"
+    },
+    {
+      "id": "WL-DEV-URLS",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "localhost / 127.0.0.1 / GitHub 等开发地址与终端日志",
+      "platforms": [
+        "all"
+      ],
+      "scope": [
+        "subtitle",
+        "ocr"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "127\\.0\\.0\\.1",
+        "localhost",
+        "github\\.com",
+        "github",
+        "huggingface\\.co",
+        "vercel\\.app",
+        "npm(?:js)?",
+        "pip install"
+      ],
+      "thresholds": {
+        "min_hits": 1,
+        "min_frames": 1
+      },
+      "provenance": "author_observation",
+      "evidence_level": "作者单账号观察",
+      "counterexamples": [
+        "本地开发地址、GitHub 页面长时间出现的教程，正常起量（作者账号）"
+      ],
+      "rationale": "开发地址和终端只是技术实操画面。",
+      "action_hint": "无需修改。"
+    },
+    {
+      "id": "WL-SELF-MEDIA-TOPIC",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "讲自媒体经历本身 / 「N 期」「日更」等创作量表述",
+      "platforms": [
+        "all"
+      ],
+      "scope": [
+        "title",
+        "subtitle"
+      ],
+      "detector": "regex",
+      "patterns": [
+        "[0-9]{2,} ?期",
+        "日更",
+        "自媒体"
+      ],
+      "thresholds": {
+        "min_hits": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "counterexamples": [
+        "讲日更与自媒体经历的视频，正常起量（作者账号）"
+      ],
+      "rationale": "话题本身不等于限流；风险来自叠加的运营密度、商业话术和无人值守语义。",
+      "action_hint": "无需回避该话题。",
+      "provenance": "author_observation"
+    },
+    {
+      "id": "WL-PAID-PRO-INCOME-SCREEN",
+      "layer": "falsified_whitelist",
+      "lock": true,
+      "title": "画面/封面露出付费、会员、收入、商业化字样（非引导）",
+      "platforms": [
+        "xhs",
+        "douyin",
+        "channels"
+      ],
+      "scope": [
+        "ocr",
+        "cover"
+      ],
+      "requires": "ocr",
+      "detector": "regex",
+      "patterns": [
+        "付费",
+        "(?:pro|plus|vip|高级|付费) ?会员",
+        "收入",
+        "商业化"
+      ],
+      "thresholds": {
+        "min_frames": 1,
+        "min_hits": 1
+      },
+      "evidence_level": "作者单账号观察",
+      "counterexamples": [
+        "经历分享视频画面长时间露出付费、会员、收入字样，封面含收入字样，正常起量（作者账号）"
+      ],
+      "rationale": "只是露出字样不构成交易导流；真正的红线是 HB-OFFSITE-TRADE-GUIDE 的直接引导。",
+      "action_hint": "无需修改。",
+      "provenance": "author_observation",
+      "yield_to_trade": true
+    },
+    {
+      "id": "CW-XHS-DESKTOP-EDGE",
+      "title": "桌面边缘疑似常驻 Dock 或任务栏图标",
+      "layer": "context_warn",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "provenance": "platform_policy",
+      "evidence_level": "平台审核回执",
+      "verified_platforms": [
+        "xhs"
+      ],
+      "requires": "edges",
+      "detector": "desktop_edges",
+      "thresholds": {
+        "min_frames": 3,
+        "min_ratio": 0.3
+      },
+      "confidence_cap_pct": 50,
+      "rationale": "平台曾指出全程边缘图标露出。重复色块只能定位疑似图标，不能确认品牌或判定违规。",
+      "action_hint": "核对微信、企业微信、飞书、抖音、B 站等图标。录屏前在系统设置开启自动隐藏 Dock 栏或任务栏，后期可在剪辑软件里裁掉左侧栏、底部任务栏与顶部菜单栏。",
+      "counterexamples": [
+        "彩色工具栏也可能命中，确认没有站外图标即可保留。"
+      ]
+    },
+    {
+      "id": "CW-XHS-FILE-SOURCE",
+      "title": "文件列表来源或边缘 App 标签露出",
+      "layer": "context_warn",
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "ocr"
+      ],
+      "provenance": "platform_policy",
+      "evidence_level": "平台审核回执",
+      "verified_platforms": [
+        "xhs"
+      ],
+      "requires": "ocr",
+      "detector": "file_source",
+      "confidence_cap_pct": 50,
+      "thresholds": {
+        "max_gap_s": 3.5
+      },
+      "signal_groups": {
+        "source": [
+          "(?:来自)?(?:企业微信|微信|飞书)(?:文件夹?|文档|云盘|网盘)",
+          "来自(?:企业微信|微信|飞书)"
+        ],
+        "app": [
+          "企业微信|微信|飞书|抖音|哔哩哔哩|b站"
+        ],
+        "ui": [
+          "最近使用|打开文件|文件来源|文件位置|我的文档|我的云文档|本地文件|最近打开"
+        ]
+      },
+      "rationale": "平台反馈多处画面露出。文件来源标签和边缘图标文字是复核线索，平台未公布禁词表。",
+      "action_hint": "改用空白文档演示，隐藏最近打开列表，遮罩来源列和侧栏图标，逐个复查窗口切换瞬间。",
+      "counterexamples": [
+        "口播、标题、普通讨论和正文中的平台名不触发本条。"
+      ]
+    },
+    {
+      "id": "CW-XHS-AI-COMPETITOR-UNREPORTED",
+      "title": "未走蒲公英线上合作时的 AI 竞品露出",
+      "layer": "context_warn",
+      "lock": true,
+      "platforms": [
+        "xhs"
+      ],
+      "scope": [
+        "title",
+        "desc",
+        "tags",
+        "subtitle",
+        "ocr"
+      ],
+      "provenance": "internal_convention",
+      "evidence_level": "作者声明的提醒策略",
+      "confidence_cap_pct": 50,
+      "detector": "regex",
+      "patterns": [
+        "豆\\s*包(?:\\s*(?:工\\s*作(?:\\s*台)?|办\\s*公|爱\\s*学))?",
+        "(?:通\\s*义\\s*)?千\\s*问|腾\\s*讯\\s*元\\s*宝",
+        "(?<![a-z0-9])(?:dou\\s*bao|qo\\s*der|(?:work|code|ai|office|dev|coding|chat|data|excel|ppt|doc|agent)\\s*buddy)(?![a-z])",
+        "(?:办公|编程|代码|智能|腾讯)\\s*buddy(?![a-z])|(?<![a-z])buddy\\s*(?:插件|客户端|编程助手|办公助手|智能体|这款(?:工具|软件|应用))"
+      ],
+      "thresholds": {
+        "skip_modes": [
+          "pugongying"
+        ],
+        "join_lines": true
+      },
+      "rationale": "作者将这些国内大厂产品列为小红书 AI 生态高敏竞品。未走蒲公英线上合作时，直接提及或画面露出可能引发未报备商单或站外竞品导流审查。仅作提醒，不能据此判定商单或限流。",
+      "action_hint": "请核对国内大厂 AI 竞品露出，留意未报备商单或站外竞品导流风险。商单请走小红书蒲公英线上合作，报备后用 --commercial-mode pugongying 复检。非合作内容建议改称「国产语音或办公 AI 工具」，同步修改原声和字幕，裁剪或遮盖画面中的产品名。",
+      "counterexamples": [
+        "普通英文称呼 my buddy、hey buddy 和单独的 Claude、GPT、Gemini 不触发本条。"
+      ]
+    }
+  ],
+  "changelog": [
+    {
+      "date": "2026-12-14",
+      "rules_version": "0.3.0",
+      "change": "公开通用版：品牌与域名改读 profile，证据层诚实降级，新增 YouTube/X 平台差异与参考基线"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.5.0",
+      "change": "新增小红书站外免费拉新组合规则 CW-XHS-OFFSITE-ACQUISITION（不跳过蒲公英报备，提醒投薯条风险）；组合规则支持扫描画面 OCR 与跨字幕行匹配；补充成片原声核查防呆"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.6.0",
+      "change": "新增发布历史中的标题与封面文件指纹登记。"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.7.0",
+      "change": "小红书视频发前必查成片 OCR，新增站外商业官网同帧组合检测，分段标记风险画面。"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.8.0",
+      "change": "新增小红书发后诊断，按发布时长与账号正常播放基线提示疑似静默限流，支持逐帧 OCR 复查。无违规通知不能排除分发异常，经验阈值仅供排查。"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.9.0",
+      "change": "新增桌面边缘常驻图标和文件来源画面复核，提示发前与重发前全片排查。"
+    },
+    {
+      "date": "2026-12-15",
+      "rules_version": "0.10.0",
+      "change": "取消按重发间隔、标题或封面复用及短时发布数量触发的提醒。疑似静默限流时优先复查全片和原声字幕，清理露出并换标题、封面后可当天重发验证。"
+    },
+    {
+      "date": "2026-12-16",
+      "rules_version": "0.11.0",
+      "change": "小红书标题、正文、标签、字幕或画面 OCR 出现指定 AI 竞品时，organic 和 unreported 均提醒，pugongying 豁免本条。该策略由作者声明。"
+    }
+  ]
+}

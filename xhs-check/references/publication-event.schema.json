@@ -1,0 +1,637 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "xhs-check 发布事件",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "event_id",
+    "asset_id",
+    "topic",
+    "topic_key",
+    "account",
+    "platform",
+    "status",
+    "published_at",
+    "publish_method",
+    "receipt_verified",
+    "evidence_tier",
+    "review_axis",
+    "distribution_axis",
+    "content_axis"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "0.2.0",
+        "0.2.1",
+        "0.3.0"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "cover_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "已发布封面文件的 SHA-256，不保存原图路径"
+    },
+    "asset_id": {
+      "type": "string"
+    },
+    "topic": {
+      "type": "string"
+    },
+    "topic_key": {
+      "type": "string"
+    },
+    "account": {
+      "type": "string"
+    },
+    "platform": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "viral",
+        "normal",
+        "low",
+        "throttled",
+        "unknown",
+        "unpublished"
+      ]
+    },
+    "published_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "publish_method": {
+      "enum": [
+        "auto",
+        "manual",
+        null
+      ]
+    },
+    "receipt_verified": {
+      "type": "boolean"
+    },
+    "evidence_tier": {
+      "enum": [
+        "verified_receipt",
+        "unverified_receipt"
+      ]
+    },
+    "review_axis": {
+      "type": "object",
+      "required": [
+        "audit_status",
+        "review_notice",
+        "visibility",
+        "receipt_verified"
+      ],
+      "properties": {
+        "audit_status": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "review_notice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visibility": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receipt_verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "distribution_axis": {
+      "type": "object",
+      "required": [
+        "status",
+        "impressions_total",
+        "impressions_2h",
+        "impressions_24h",
+        "non_follower_ratio",
+        "home_feed_impressions",
+        "creator_observed_throttled",
+        "baseline_ratio"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "normal",
+            "followers_only",
+            "low_exposure",
+            "unknown"
+          ]
+        },
+        "impressions_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "impressions_2h": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "impressions_24h": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "non_follower_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "home_feed_impressions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "creator_observed_throttled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "baseline_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "non_follower_ratio_impressions": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "曝光口径非粉占比"
+        },
+        "non_follower_ratio_views": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "观看口径非粉占比"
+        },
+        "traffic_sources": {
+          "type": "object",
+          "description": "观看来源占比，局部更新只合并提供的渠道",
+          "additionalProperties": false,
+          "properties": {
+            "recommend": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "search": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "following": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "profile": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "nearby": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "other": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "metric_snapshots": {
+          "type": "array",
+          "description": "多时点快照，按 at 去重排序，只追加不覆盖",
+          "items": {
+            "type": "object",
+            "required": [
+              "at"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "age_h": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "views": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "impressions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "likes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "collects": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "comments": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "shares": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "non_follower_ratio_impressions": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "non_follower_ratio_views": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "ctr": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "retention_5s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "avg_watch_sec": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "source": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "content_axis": {
+      "type": "object",
+      "required": [
+        "views",
+        "ctr",
+        "retention_5s",
+        "avg_watch_sec",
+        "likes",
+        "collects",
+        "comments"
+      ],
+      "properties": {
+        "views": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ctr": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "retention_5s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "avg_watch_sec": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "likes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "collects": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "comments": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "retention_curve": {
+          "type": "object",
+          "description": "0–7 秒留存曲线",
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "peer_retention_5s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "feature_summary 结果；visual_motion、source_overlap、content_type 只记录不打分",
+      "properties": {
+        "visual_motion": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "ffmpeg 低分辨率灰度帧差，只记录，不触发 WARN/BLOCK",
+          "properties": {
+            "static_ratio": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "first5s_motion": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "first5s_max_diff": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "first5s_has_motion": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "max_static_span_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "keyframes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "keyframe_gap_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "elapsed_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        },
+        "source_overlap": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "双向同源度量，只记录，不设阈值",
+          "properties": {
+            "parent_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "child_in_parent": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "parent_coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "jaccard": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "opening_same_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "opening_same_chars": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "parent_reason": {
+              "type": "string"
+            }
+          }
+        },
+        "content_type": {
+          "enum": [
+            "ai_demo",
+            "personal_review",
+            "tool_tutorial",
+            "other",
+            null
+          ]
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "description": "发后操作日志（改题、改封面、删稿等），按 type+at 去重",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "at"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "rename_title",
+              "edit_cover",
+              "edit_desc",
+              "delete",
+              "set_private",
+              "republish",
+              "other"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

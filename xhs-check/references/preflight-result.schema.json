@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "xhs-check result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "rules_version",
+    "verdict",
+    "exit_code",
+    "platform",
+    "mode",
+    "coverage",
+    "features",
+    "findings",
+    "whitelisted",
+    "timings",
+    "stage",
+    "strict",
+    "review_required",
+    "missing_channels",
+    "ocr_metadata",
+    "conflicts",
+    "ops_skipped_for_derived"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "0.2.0",
+        "0.2.1",
+        "0.3.0"
+      ]
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "WARN",
+        "BLOCK"
+      ]
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        10,
+        20
+      ]
+    },
+    "platform": {
+      "enum": [
+        "xhs",
+        "bilibili",
+        "douyin",
+        "channels",
+        "all"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "fast",
+        "partial",
+        "deep"
+      ]
+    },
+    "inputs": {
+      "type": "object"
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "subtitle_cues": {
+          "type": "integer"
+        },
+        "duration_s": {
+          "type": "number"
+        },
+        "ocr_frames": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cover_ocr": {
+          "type": "boolean"
+        },
+        "history_cases": {
+          "type": "integer"
+        },
+        "missing_channels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "video_ocr",
+              "cover_ocr"
+            ]
+          }
+        },
+        "ocr_errors": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "missing_channels",
+        "ocr_errors",
+        "subtitle_cues",
+        "ocr_frames",
+        "cover_ocr"
+      ]
+    },
+    "features": {
+      "type": "object",
+      "description": "ops_per_min / dev_per_min / open30_ops / open30_dev / rule_hits 等；v0.2.1 起附 visual_motion、source_overlap、content_type（只记录）",
+      "properties": {
+        "visual_motion": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "ffmpeg 低分辨率灰度帧差，只记录，不触发 WARN/BLOCK",
+          "properties": {
+            "static_ratio": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "first5s_motion": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "first5s_max_diff": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "first5s_has_motion": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "max_static_span_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "keyframes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "keyframe_gap_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "elapsed_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        },
+        "source_overlap": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "双向同源度量，只记录，不设阈值",
+          "properties": {
+            "parent_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "child_in_parent": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "parent_coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "jaccard": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "opening_same_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "opening_same_chars": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "parent_reason": {
+              "type": "string"
+            }
+          }
+        },
+        "content_type": {
+          "enum": [
+            "ai_demo",
+            "personal_review",
+            "tool_tutorial",
+            "other",
+            null
+          ]
+        }
+      }
+    },
+    "baseline_ops_per_min": {
+      "type": "object"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "whitelisted": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "timings": {
+      "type": "object",
+      "description": "视频和封面 OCR 耗时、PTS 时间源、常规采样数及边缘加密设置"
+    },
+    "stage": {
+      "const": "script_evidence"
+    },
+    "strict": {
+      "type": "boolean"
+    },
+    "review_required": {
+      "type": "boolean"
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "missing_channels": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "video_ocr",
+          "cover_ocr"
+        ]
+      }
+    },
+    "ocr_metadata": {
+      "type": "object",
+      "required": [
+        "video",
+        "cover"
+      ],
+      "properties": {
+        "video": {
+          "$ref": "#/$defs/ocr_channel"
+        },
+        "cover": {
+          "$ref": "#/$defs/ocr_channel"
+        }
+      }
+    },
+    "ops_skipped_for_derived": {
+      "type": "boolean",
+      "description": "派生版用 --no-ops 跳过同源检查时为 true，结果不能当作全项通过"
+    },
+    "ops_skipped_warning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "layer",
+        "evidence_level",
+        "title",
+        "metrics",
+        "samples",
+        "action_hint",
+        "provisional"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "layer": {
+          "enum": [
+            "hard_block",
+            "high_risk_empirical",
+            "context_warn",
+            "hypothesis",
+            "falsified_whitelist"
+          ]
+        },
+        "evidence_level": {
+          "enum": [
+            "实证",
+            "OCR抽检",
+            "平台明文规则",
+            "作者单账号观察",
+            "用户声明的平台禁令",
+            "待验证假设",
+            "作者声明的提醒策略"
+          ]
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "metrics": {
+          "type": "object",
+          "description": "text_hits / per_min / ocr_frames / ocr_frame_ratio / ocr_span / groups_hit / matches 等"
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string"
+              },
+              "t": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "counterexamples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "action_hint": {
+          "type": "string"
+        },
+        "provisional": {
+          "type": "boolean"
+        },
+        "review_reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "ocr_channel": {
+      "type": "object",
+      "required": [
+        "sampled",
+        "regular_valid",
+        "errors",
+        "frames",
+        "confidence_min",
+        "confidence_mean"
+      ],
+      "properties": {
+        "sampled": {
+          "type": "integer"
+        },
+        "regular_valid": {
+          "type": "integer"
+        },
+        "confidence_mean": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "confidence_min": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "t",
+              "error"
+            ]
+          }
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "t",
+              "regular",
+              "confidence"
+            ],
+            "properties": {
+              "t": {
+                "type": "number"
+              },
+              "regular": {
+                "type": "boolean"
+              },
+              "confidence": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
