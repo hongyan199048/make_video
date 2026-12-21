@@ -8,7 +8,8 @@ import shutil
 import sys
 from pathlib import Path
 
-TPL = Path(__file__).resolve().parent.parent / 'templates'
+SKILL = Path(__file__).resolve().parent.parent
+TPL = SKILL / 'templates'
 
 
 def put(src, dst):
@@ -23,11 +24,17 @@ def put(src, dst):
         shutil.copy2(f, to)
 
 
+def remember(ws):
+    """记下 skill 装在哪，本期的 build.py 靠它找剪辑引擎。"""
+    (ws / '.make-video').write_text(str(SKILL) + '\n', encoding='utf-8')
+
+
 def main(a):
     if len(a) == 2 and a[0] == '--workspace':
         ws = Path(a[1]).expanduser().resolve()
         put(TPL / 'workspace', ws)
         (ws / '项目').mkdir(exist_ok=True)
+        remember(ws)
         print('工作目录建好了：%s' % ws)
     elif len(a) == 2 and not a[0].startswith('-'):
         ws, name = Path(a[0]).expanduser().resolve(), a[1]
@@ -35,6 +42,9 @@ def main(a):
             sys.exit('%s 不是工作目录，先跑：python3 new.py --workspace %s' % (ws, ws))
         if '/' in name or '\\' in name or name.startswith('.'):
             sys.exit('期名里不要带斜杠或以点开头：%s' % name)
+        if set(name) & set('\'":,;[]%?#'):
+            sys.exit('期名里不要带引号、冒号、逗号、方括号这类符号，剪辑程序不认：%s' % name)
+        remember(ws)
         ep = ws / '项目' / name
         put(TPL / 'episode', ep)
         for d in ('素材/实拍', '素材/录屏', '素材/口播', '素材/音乐', '图片/封面方案', '图片/封面', '成片', '发布'):

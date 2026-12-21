@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 HERE = Path(__file__).resolve().parent
 FONT = str(HERE.parent.parent.parent / '字体' / 'NotoSansSC-Black.otf')
 YELLOW, WHITE, INK = '#FFD400', '#FFFFFF', '#0B1413'
-V, F, W = (1080, 1440), (1440, 1080), (1920, 1080)
+V, F, W, T = (1080, 1440), (1440, 1080), (1920, 1080), (1080, 1920)
 
 # (输出, 尺寸, 照片, 版式, 小字, 大字/黄字, 照片取景中心 0–1)
 ZH, EN = ('【待补：上一行】', '【待补：重点】'), ('[first line]', '[key words]')
@@ -24,6 +24,7 @@ JOBS = [
     # ('封面/B站_抖音_4x3.png', F, '照片.jpg', 'top', *ZH, (0.5, 0.5)),
     # ('封面/B站_16x9.png', W, '照片.jpg', 'top', *ZH, (0.5, 0.5)),
     # ('封面/YouTube_16x9_英文.png', W, '照片.jpg', 'top', *EN, (0.5, 0.5)),
+    # ('封面/TikTok_9x16_英文.png', T, '照片.jpg', 'center', *EN, (0.5, 0.5)),
 ]
 
 
@@ -47,19 +48,20 @@ def draw(size, photo, style, small, big, center):
     im = ImageOps.fit(ImageOps.exif_transpose(Image.open(HERE / photo)).convert('RGB'), size, Image.LANCZOS, centering=center)
     w, h = size
     pad, unit = int(w * 0.055), min(w, h)
+    top = pad + max(0, (h - w * 4 // 3) // 2)      # 9:16 的字放进中间 3:4，TikTok 主页格子只露那一块
     shade(im, style != 'bottom')
     d = ImageDraw.Draw(im)
     s = font(small, int(unit * (0.13 if style == 'top' else 0.08)), w - 2 * pad)
     b = font(big, int(unit * (0.13 if style == 'top' else 0.24)), w - 2 * pad)
     if style == 'top':
-        d.text((pad, pad), small, font=s, fill=WHITE)
-        d.text((pad, pad + s.size * 1.2), big, font=b, fill=YELLOW)
+        d.text((pad, top), small, font=s, fill=WHITE)
+        d.text((pad, top + s.size * 1.2), big, font=b, fill=YELLOW)
     elif style == 'bottom':
-        d.text((pad, h - pad), big, font=b, fill=YELLOW, anchor='ld')
-        d.text((pad, h - pad - b.size * 1.35), small, font=s, fill=WHITE, anchor='ld')
+        d.text((pad, h - top), big, font=b, fill=YELLOW, anchor='ld')
+        d.text((pad, h - top - b.size * 1.35), small, font=s, fill=WHITE, anchor='ld')
     else:
-        d.text((w / 2, pad), small, font=s, fill=WHITE, anchor='ma')
-        d.text((w / 2, pad + s.size * 1.4), big, font=b, fill=YELLOW, anchor='ma')
+        d.text((w / 2, top), small, font=s, fill=WHITE, anchor='ma')
+        d.text((w / 2, top + s.size * 1.4), big, font=b, fill=YELLOW, anchor='ma')
     return im
 
 

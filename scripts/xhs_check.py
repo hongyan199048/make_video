@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""国内平台发前审核的第一步：从本期 文案.md + 剪辑/build.py 的 SHOTS 取中文文字，交给 xhs-check 的规则扫一遍。
+"""国内平台发前审核的第一步：从本期 文案.md + 剪辑/shots.py 的 SHOTS 取中文文字，交给 xhs-check 的规则扫一遍。
 
 用法：python3 xhs_check.py 工作目录/项目/<期名> [--srt 成片原声转写.srt] [--commercial-mode pugongying]
 国内平台用同一套文案，只按小红书的规则查。退出码：0 通过，10 要人看，20 必须改。
